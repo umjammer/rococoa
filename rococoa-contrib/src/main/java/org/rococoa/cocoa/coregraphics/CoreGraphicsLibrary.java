@@ -258,6 +258,26 @@ public interface CoreGraphicsLibrary extends Library {
 
     Pointer CFDataGetBytePtr(Pointer /* CFDataRef */ ref);
 
+    // enum CGImageAlphaInfo
+    int kCGImageAlphaNone = 0;
+    int kCGImageAlphaPremultipliedLast = 1;
+    int kCGImageAlphaPremultipliedFirst = 2;
+    int kCGImageAlphaLast = 3;
+    int kCGImageAlphaFirst = 4;
+    int kCGImageAlphaNoneSkipLast = 5;
+    int kCGImageAlphaNoneSkipFirst = 6;
+    int kCGImageAlphaOnly = 7;
+
+    // enum CGBitmapInfo
+    int kCGBitmapAlphaInfoMask = 0x1f;
+    int kCGBitmapFloatComponents = 1 << 8;
+    int kCGBitmapByteOrderMask = 0x7000;
+    int kCGBitmapByteOrderDefault = 0 << 12;
+    int kCGBitmapByteOrder16Little = 1 << 12;
+    int kCGBitmapByteOrder32Little = 2 << 12;
+    int kCGBitmapByteOrder16Big = 3 << 12;
+    int kCGBitmapByteOrder32Big = 4 << 12;
+
     int kCGColorSpaceModelUnknown = -1;
     int kCGColorSpaceModelMonochrome = 0;
     int kCGColorSpaceModelRGB = 1;
