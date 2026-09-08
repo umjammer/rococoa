@@ -20,6 +20,7 @@
 package org.rococoa.cocoa.foundation;
 
 import org.rococoa.ObjCClass;
+import org.rococoa.ObjCObjectByReference;
 import org.rococoa.Rococoa;
 
 public abstract class NSError extends NSObject {
@@ -45,4 +46,15 @@ public abstract class NSError extends NSObject {
     public abstract NSObject recoveryAttempter();
     
     public abstract NSDictionary userInfo();
+
+    /**
+     * Describes the error left in an {@code NSError**} out parameter.
+     *
+     * @param error out parameter passed to a cocoa method that has just failed
+     * @return the localized description, or a placeholder when nothing was set
+     */
+    public static String messageOf(ObjCObjectByReference error) {
+        NSError e = error.getValueAs(NSError.class);
+        return e == null ? "unknown error" : e.localizedDescription();
+    }
 }
