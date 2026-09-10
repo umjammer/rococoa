@@ -276,7 +276,7 @@ logger.log(Level.TRACE, String.format("sending (%s) %s.%s(%s), %s", returnType.g
     }
 
     /**
-     * Return the result of calling callable on the main Cococoa thread.
+     * Return the result of calling callable on the main Rococoa thread.
      */
     public static <T> T callOnMainThread(Callable<T> callable) {
         return MainThreadUtils.callOnMainThread(rococoaLibrary, callable);

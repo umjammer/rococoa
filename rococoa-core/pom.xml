@@ -160,7 +160,7 @@
               <archive>
                 <manifest>
                   <addClasspath>true</addClasspath>
-                  <mainClass>Test1</mainClass>
+                  <mainClass>IntegrationTest</mainClass>
                 </manifest>
               </archive>
             </configuration>
@@ -180,7 +180,7 @@
           <trimStackTrace>false</trimStackTrace>
           <redirectTestOutputToFile>true</redirectTestOutputToFile>
           <excludes>
-            <exclude>Test1.java</exclude>
+            <exclude>IntegrationTest.java</exclude>
           </excludes>
         </configuration>
       </plugin>
@@ -198,7 +198,7 @@
             <phase>integration-test</phase>
             <configuration>
               <target>
-                <java classname="Test1" fork="true">
+                <java classname="IntegrationTest" fork="true">
                   <classpath>
                     <path location="${project.build.directory}/${project.artifactId}-${project.version}.jar"/>
                     <path location="${project.build.directory}/${project.artifactId}-${project.version}-tests.jar"/>
