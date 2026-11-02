@@ -74,9 +74,9 @@ implementation of Objective-C interfaces in Java.
 
 ## TODO
 
-* NSUrl tags (wip)
+* ~~NSUrl tags (wip)~~
 * ~~obj-block (wip)~~
-  * how about panama?
+  * ~~how about panama?~~ ... no
 * ~~CIFilter~~ (done)
   * ~~CGImage fails around density related~~ ... because of jna arm64 gritch 
   * ~~tall free bridging?~~ none
@@ -94,9 +94,10 @@ implementation of Objective-C interfaces in Java.
 * dynamic method creation
   * invokedinamic?
   * ByteBuddy's method interception???
-* CGController
-  * https://stackoverflow.com/a/65999820
-  * works on 14.3.1
+  * no need ... not using float arguments methods can be called by varargs
+* ~~CGController~~
+  * ~~https://stackoverflow.com/a/65999820~~
+  * ~~works on 14.3.1~~ →  [vavi-awt-joystick](https://github.com/umjammer/vavi-awt-joystick)
   * ~~using block? avoidable?~~
 * activate application
   * https://developer.apple.com/documentation/appkit/nsrunningapplication?language=objc
@@ -109,6 +110,7 @@ implementation of Objective-C interfaces in Java.
 * ~~hide CLASS, _Class~~
 * ~~\[upstream] Fix #50. Pass method to determine vararg call.~~
 * ~~rule changing -> add getObjcClass method~~
+* ~~cgimage color~~
 
 ----
 

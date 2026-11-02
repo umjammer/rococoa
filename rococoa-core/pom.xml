@@ -30,7 +30,7 @@
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>native-maven-plugin</artifactId>
-            <version>1.0-alpha-11</version>
+            <version>1.2.2</version>
             <extensions>true</extensions>
             <configuration>
               <compilerProvider>generic-classic</compilerProvider>
@@ -45,6 +45,7 @@
                 </linkerStartOption>
               </linkerStartOptions>
               <linkerFinalName/>
+              <attach>false</attach> <!-- dylib is bundled in the jar; attaching it as the main artifact breaks maven-jar-plugin 3.x -->
             </configuration>
             <executions>
               <execution>
@@ -114,7 +115,7 @@
             <!-- ⚠️ run the jitpack building after the github deploy action -->
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-antrun-plugin</artifactId>
-            <version>3.1.0</version>
+            <version>3.2.0</version>
             <executions>
               <execution>
                 <id>assets-download</id>
@@ -143,7 +144,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
-        <version>2.5</version> <!-- use 2.5 for native-maven-plugin -->
+        <version>3.5.1</version>
         <configuration>
           <archive>
             <manifestEntries>
@@ -188,7 +189,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-antrun-plugin</artifactId>
-        <version>3.1.0</version>
+        <version>3.2.0</version>
         <executions>
           <execution>
             <id>integration-test</id>

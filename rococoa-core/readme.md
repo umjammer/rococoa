@@ -21,7 +21,7 @@ public abstract class FooClass extends NSObject {
     public abstract void initWithBar(Bar bar);
 
     /** '+' methods */
-    public interface _Class extends ObjCClass {
+    private interface _Class extends ObjCClass {
         /** + alloc: */
         FooClass alloc();
 
