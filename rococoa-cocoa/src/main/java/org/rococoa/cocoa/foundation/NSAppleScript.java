@@ -62,13 +62,13 @@ public abstract class NSAppleScript extends NSObject {
      *
      * @return the result of the script, its {@link NSAppleEventDescriptor#descriptorType()} is
      *         {@link NSAppleEventDescriptor#typeNull} when the script returns nothing
-     * @throws IllegalStateException the script failed to compile or to run
+     * @throws ScriptException the script failed to compile or to run
      */
     public NSAppleEventDescriptor execute() {
         ObjCObjectByReference errorInfo = new ObjCObjectByReference();
         NSAppleEventDescriptor result = Foundation.callOnMainThread(() -> executeAndReturnError(errorInfo));
         if (result == null) {
-            throw new IllegalStateException(messageOf(errorInfo));
+            throw new ScriptException(errorInfo);
         }
         return result;
     }
@@ -80,13 +80,33 @@ public abstract class NSAppleScript extends NSObject {
         return '"' + string.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
-    private static String messageOf(ObjCObjectByReference errorInfo) {
-        NSDictionary info = errorInfo.getValueAs(NSDictionary.class);
-        if (info == null) {
-            return "unknown error";
+    /** A script that failed, with the AppleScript error number, e.g. -10000 errAEEventFailed. */
+    public static class ScriptException extends IllegalStateException {
+
+        private final int errorNumber;
+
+        ScriptException(ObjCObjectByReference errorInfo) {
+            this(errorInfo.getValueAs(NSDictionary.class));
         }
-        NSObject message = info.objectForKey(NSAppleScriptErrorMessage);
-        NSObject number = info.objectForKey(NSAppleScriptErrorNumber);
-        return (message == null ? "unknown error" : message.toString()) + (number == null ? "" : " (" + number + ")");
+
+        private ScriptException(NSDictionary info) {
+            super(messageOf(info));
+            NSObject number = info == null ? null : info.objectForKey(NSAppleScriptErrorNumber);
+            this.errorNumber = number == null ? 0 : Rococoa.cast(number, NSNumber.class).intValue();
+        }
+
+        /** 0 when the script did not say */
+        public int errorNumber() {
+            return errorNumber;
+        }
+
+        private static String messageOf(NSDictionary info) {
+            if (info == null) {
+                return "unknown error";
+            }
+            NSObject message = info.objectForKey(NSAppleScriptErrorMessage);
+            NSObject number = info.objectForKey(NSAppleScriptErrorNumber);
+            return (message == null ? "unknown error" : message.toString()) + (number == null ? "" : " (" + number + ")");
+        }
     }
 }

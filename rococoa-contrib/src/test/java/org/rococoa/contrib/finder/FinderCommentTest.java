@@ -6,8 +6,11 @@
 
 package org.rococoa.contrib.finder;
 
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +23,7 @@ import org.rococoa.test.RococoaTestCase;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
 /**
@@ -36,14 +40,15 @@ class FinderCommentTest extends RococoaTestCase {
 
     @BeforeEach
     void setup() throws Exception {
-        file = Files.writeString(dir.resolve("rococoa.txt"), "rococoa");
+        file = Files.writeString(dir.resolve("(一般コミック) [Vavi] rococoa 第01巻.zip"), "rococoa");
     }
 
     @Test
     void testAppleScript() {
         assertEquals("rococoa \"quoted\" \\", NSAppleScript.scriptWithSource("return " + NSAppleScript.quote("rococoa \"quoted\" \\")).execute().stringValue());
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> NSAppleScript.scriptWithSource("error \"boom\" number 42").execute());
+        NSAppleScript.ScriptException e = assertThrows(NSAppleScript.ScriptException.class, () -> NSAppleScript.scriptWithSource("error \"boom\" number 42").execute());
         assertEquals("boom (42)", e.getMessage());
+        assertEquals(42, e.errorNumber());
     }
 
     /** needs the Finder and the Automation permission, so not on ci */
@@ -67,5 +72,16 @@ class FinderCommentTest extends RococoaTestCase {
     @Test
     void testNoSuchFile() {
         assertThrows(IllegalArgumentException.class, () -> FinderComment.getComment(dir.resolve("nothing")));
+    }
+
+    /** e.g. a google drive jsr-203 path "/Books/..." is no file the Finder knows */
+    @Test
+    void testNotLocalFile() throws Exception {
+        try (FileSystem zip = FileSystems.newFileSystem(dir.resolve("rococoa.zip"), Map.of("create", "true"))) {
+            Path inZip = Files.writeString(zip.getPath("/rococoa.txt"), "rococoa");
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> FinderComment.getComment(inZip));
+            assertTrue(e.getMessage().startsWith("not a local file: jar:"), e.getMessage());
+            assertThrows(IllegalArgumentException.class, () -> FinderComment.setComment(inZip, "x"));
+        }
     }
 }
