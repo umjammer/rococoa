@@ -42,7 +42,6 @@ public abstract class NSArray extends NSEnumerator implements List<NSObject> {
         /**
          * @param objects Contents and then a trailing null
          */
-        @Deprecated(since = "aarch64")
         NSArray arrayWithObjects(NSObject...objects);
 
         /**
