@@ -102,12 +102,20 @@ public abstract class CIImage extends NSObject {
     /** */
     public BufferedImage toBufferedImage() {
         Pointer cgImage = CGImage();
-logger.log(Level.TRACE, "cgImage1: " + cgImage);
-        if (cgImage == Pointer.NULL) {
-            CIContext context = CIContext.contextWithOptions(null);
-            cgImage = context.createCGImage_fromRect(this, extent());
-logger.log(Level.TRACE, "cgImage2: " + cgImage);
+logger.log(Level.TRACE, "cgImage: " + cgImage);
+        if (cgImage != null) {
+            // owned by this image, ours only to read
+            return new CGImage(cgImage).toBufferedImage();
         }
-        return new CGImage(cgImage).toBufferedImage();
+
+        // an image the filter chain has not rendered yet, e.g. a filter output, has to be drawn first
+        CIContext context = CIContext.contextWithOptions(null);
+        CGImage rendered = new CGImage(context.createCGImage_fromRect(this, extent()));
+logger.log(Level.TRACE, "rendered: " + rendered);
+        try {
+            return rendered.toBufferedImage();
+        } finally {
+            rendered.dispose();
+        }
     }
 }

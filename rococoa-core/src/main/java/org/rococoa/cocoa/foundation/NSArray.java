@@ -125,6 +125,6 @@ public abstract class NSArray extends NSEnumerator implements List<NSObject> {
     }
 
     public static Class<? extends ObjCClass> objCClass() {
-        return CLASS.getClass();
+        return _Class.class;
     }
 }

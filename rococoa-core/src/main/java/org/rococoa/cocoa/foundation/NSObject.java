@@ -51,4 +51,12 @@ public abstract class NSObject implements ObjCObject {
     public abstract NSUInteger hash();
 
     public abstract boolean isEqual(ID anObject);
+
+    public static Class<? extends ObjCClass> objCClass() {
+        return _class_.class;
+    }
+
+    public static _class_ getObjCClass() {
+        return CLASS;
+    }
 }

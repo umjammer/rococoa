@@ -21,13 +21,22 @@ package org.rococoa;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
 import com.sun.jna.Pointer;
 import net.bytebuddy.ByteBuddy;
+import net.bytebuddy.description.method.MethodDescription;
+import net.bytebuddy.description.modifier.Visibility;
+import net.bytebuddy.dynamic.DynamicType;
+import net.bytebuddy.dynamic.scaffold.subclass.ConstructorStrategy;
+import net.bytebuddy.implementation.Implementation;
 import net.bytebuddy.implementation.MethodDelegation;
+import net.bytebuddy.implementation.bytecode.member.MethodInvocation;
+import net.bytebuddy.implementation.bytecode.member.MethodReturn;
+import net.bytebuddy.implementation.bytecode.member.MethodVariableAccess;
 import net.bytebuddy.matcher.ElementMatchers;
 import org.rococoa.cocoa.CFIndex;
 import org.rococoa.cocoa.foundation.NSArray;
@@ -181,22 +190,67 @@ logger.log(Level.TRACE, "createProxy: java: " + type);
 logger.log(Level.TRACE, "createProxy: ByteBuddy: " + type);
             try {
                 // TODO cache, TypeCache breaks instance individuality
-                return new ByteBuddy()
-                        .subclass(type)
+                DynamicType.Unloaded<T> unloaded = new ByteBuddy()
+                        .subclass(type, ConstructorStrategy.Default.NO_CONSTRUCTORS)
                         .name(type.getName() + "$$ByRococoa")
+                        // write the constructor by hand: byte buddy does not imitate a constructor
+                        // it thinks invisible (e.g. a private one of a private class), but the proxy
+                        // is a nestmate of type (see #defineProxyClass), so it can call that.
+                        .defineConstructor(Visibility.PUBLIC)
+                        .intercept(new Implementation.Simple(
+                                MethodVariableAccess.loadThis(),
+                                MethodInvocation.invoke(new MethodDescription.ForLoadedConstructor(type.getDeclaredConstructor())),
+                                MethodReturn.VOID))
                         // name the target: the handler also has the java.lang.reflect
                         // InvocationHandler#invoke, and without this both are candidates and
                         // the winner is decided by which one happens to have more parameters
-                        .method(ElementMatchers.any()).intercept(MethodDelegation.withDefaultConfiguration()
+                        // only abstract methods and the special ones (see ObjCObjectInvocationHandler#intercept),
+                        // a concrete Java method is left as it is, so it runs without a super call.
+                        // that keeps the proxy free of auxiliary types (@SuperCall), which could not
+                        // refer to the proxy defined as a hidden class.
+                        .method(ElementMatchers.isAbstract()
+                                .or(ElementMatchers.isToString().and(ElementMatchers.isDeclaredBy(Object.class)))
+                                .or(ElementMatchers.isEquals().and(ElementMatchers.isDeclaredBy(Object.class))))
+                        .intercept(MethodDelegation.withDefaultConfiguration()
                                 .filter(ElementMatchers.named("intercept"))
                                 .to(invocationHandler))
-                        .make()
-                        .load(type.getClassLoader())
-                        .getLoaded().getDeclaredConstructor().newInstance();
+                        .make();
+                return defineProxyClass(type, unloaded).getDeclaredConstructor().newInstance();
             } catch (InstantiationException | IllegalAccessException | NoSuchMethodException | InvocationTargetException e) {
                 logger.log(Level.ERROR, e.getMessage(), e);
                 throw new IllegalStateException(e);
             }
+        }
+    }
+
+    /**
+     * Defines the generated subclass of {@code type}.
+     * <p>
+     * The subclass is defined as a hidden class that is a nestmate of {@code type},
+     * in {@code type}'s own class loader and package. So {@code type} and its
+     * constructor may be private or package-private (e.g. {@code private static abstract class _class_}).
+     * <p>
+     * A plain {@code load(type.getClassLoader())} would put the subclass in a child
+     * class loader, i.e. another runtime package, where only a public {@code type}
+     * is accessible. That is used only when a private lookup on {@code type} is
+     * not granted (e.g. {@code type} is in a named module that does not open its package to rococoa).
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> Class<? extends T> defineProxyClass(Class<T> type, DynamicType.Unloaded<T> unloaded) {
+        MethodHandles.Lookup lookup;
+        try {
+            lookup = MethodHandles.privateLookupIn(type, MethodHandles.lookup());
+        } catch (IllegalAccessException e) {
+logger.log(Level.DEBUG, "createProxy: no private lookup on " + type + ", fall back to a child class loader: " + e.getMessage());
+            return unloaded.load(type.getClassLoader()).getLoaded();
+        }
+        try {
+            Class<?> c = lookup.defineHiddenClass(unloaded.getBytes(), false, MethodHandles.Lookup.ClassOption.NESTMATE).lookupClass();
+            // set the delegation target field etc. before the class is initialized
+            unloaded.getLoadedTypeInitializers().get(unloaded.getTypeDescription()).onLoad(c);
+            return (Class<? extends T>) c;
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
         }
     }
 

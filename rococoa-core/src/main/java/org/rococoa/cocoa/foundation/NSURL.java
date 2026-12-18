@@ -19,7 +19,16 @@
 
 package org.rococoa.cocoa.foundation;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.sun.jna.LastErrorException;
+import com.sun.jna.Native;
 import org.rococoa.ObjCClass;
+import org.rococoa.ObjCObjectByReference;
+import org.rococoa.Rococoa;
+import org.rococoa.internal.XattrLibrary;
 
 
 /// <i>native declaration : :15</i>
@@ -232,4 +241,264 @@ public abstract class NSURL extends NSObject {
      * <i>from NSURLLoading native declaration : :89</i>
      */
     public abstract boolean setResourceData(NSData data);
+
+    /**
+     * The array of tag names. Read-write, value type {@link NSArray} of {@link NSString}.
+     *
+     * @see #getTags()
+     * @see #setTags(List)
+     */
+    public static final String NSURLTagNamesKey = "NSURLTagNamesKey";
+
+    /** The label number assigned to the resource. Read-write, value type {@link NSNumber}. */
+    public static final String NSURLLabelNumberKey = "NSURLLabelNumberKey";
+
+    /** The user-visible label text. Read-only, value type {@link NSString}. */
+    public static final String NSURLLocalizedLabelKey = "NSURLLocalizedLabelKey";
+
+    /** The resource name provided by the file system. Read-write, value type {@link NSString}. */
+    public static final String NSURLNameKey = "NSURLNameKey";
+
+    /** Localized or extension-hidden name as displayed to users. Read-only, value type {@link NSString}. */
+    public static final String NSURLLocalizedNameKey = "NSURLLocalizedNameKey";
+
+    /** True for regular files. Read-only, value type {@link NSNumber} boolean. */
+    public static final String NSURLIsRegularFileKey = "NSURLIsRegularFileKey";
+
+    /** True for directories. Read-only, value type {@link NSNumber} boolean. */
+    public static final String NSURLIsDirectoryKey = "NSURLIsDirectoryKey";
+
+    /** True for resources normally not displayed to users. Read-write, value type {@link NSNumber} boolean. */
+    public static final String NSURLIsHiddenKey = "NSURLIsHiddenKey";
+
+    /** Total file size in bytes. Read-only, value type {@link NSNumber}. */
+    public static final String NSURLFileSizeKey = "NSURLFileSizeKey";
+
+    /** The time the resource was created. Read-write, value type {@link NSDate}. */
+    public static final String NSURLCreationDateKey = "NSURLCreationDateKey";
+
+    /** The time the resource content was last modified. Read-write, value type {@link NSDate}. */
+    public static final String NSURLContentModificationDateKey = "NSURLContentModificationDateKey";
+
+    /**
+     * The name of the extended attribute the Finder keeps its comment in.
+     *
+     * @see #getComment()
+     * @see #setComment(String)
+     */
+    public static final String FINDER_COMMENT_XATTR = "com.apple.metadata:kMDItemFinderComment";
+
+    /**
+     * Original signature : <code>BOOL getResourceValue(id*, NSString*, NSError**)</code><br>
+     * <i>from NSURLPathUtilities native declaration</i>
+     */
+    public abstract boolean getResourceValue_forKey_error(ObjCObjectByReference value, String key, ObjCObjectByReference error);
+
+    /**
+     * Original signature : <code>BOOL setResourceValue(id, NSString*, NSError**)</code><br>
+     * <i>from NSURLPathUtilities native declaration</i>
+     */
+    public abstract boolean setResourceValue_forKey_error(NSObject value, String key, ObjCObjectByReference error);
+
+    /**
+     * Original signature : <code>void removeAllCachedResourceValues()</code><br>
+     * <i>from NSURLPathUtilities native declaration</i>
+     */
+    public abstract void removeAllCachedResourceValues();
+
+    /**
+     * Reads a resource value of this file url.
+     *
+     * @param key one of the {@code NSURL*Key} constants of this class
+     * @return null when the resource has no value for that key
+     * @throws IllegalStateException the value could not be read
+     */
+    public NSObject getResourceValue(String key) {
+        ObjCObjectByReference value = new ObjCObjectByReference();
+        ObjCObjectByReference error = new ObjCObjectByReference();
+        // the value is only filled in when the call succeeds, so ask before looking at it
+        if (!getResourceValue_forKey_error(value, key, error)) {
+            throw new IllegalStateException(NSError.messageOf(error));
+        }
+        return value.getValueAs(NSObject.class);
+    }
+
+    /**
+     * Writes a resource value of this file url.
+     *
+     * @param key one of the {@code NSURL*Key} constants of this class
+     * @param value null removes the value
+     * @throws IllegalStateException the value could not be written
+     */
+    public void setResourceValue(String key, NSObject value) {
+        ObjCObjectByReference error = new ObjCObjectByReference();
+        if (!setResourceValue_forKey_error(value, key, error)) {
+            throw new IllegalStateException(NSError.messageOf(error));
+        }
+        // the just written value would otherwise be served from the cache
+        removeAllCachedResourceValues();
+    }
+
+    /**
+     * The Finder tag names of this file url, an empty list when it has none.
+     *
+     * @throws IllegalStateException the tags could not be read
+     */
+    public List<String> getTags() {
+        NSObject value = getResourceValue(NSURLTagNamesKey);
+        List<String> results = new ArrayList<>();
+        if (value != null) {
+            NSArray array = Rococoa.cast(value, NSArray.class);
+            for (int i = 0; i < array.count(); i++) {
+                results.add(Rococoa.cast(array.objectAtIndex(i), NSString.class).toString());
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Replaces the Finder tag names of this file url.
+     * <p>
+     * Color labels are tags too. To colour the file in the Finder, append a newline and the
+     * colour index to the name, e.g. {@code "Red\n6"}; {@link #getTags()} reports the name alone.
+     *
+     * @param tags an empty list removes all tags
+     * @throws IllegalStateException the tags could not be written
+     */
+    public void setTags(List<String> tags) {
+        NSMutableArray array = NSMutableArray.arrayWithCapacity(tags.size());
+        for (String tag : tags) {
+            array.addObject(NSString.stringWithString(tag));
+        }
+        setResourceValue(NSURLTagNamesKey, array);
+    }
+
+    /**
+     * The Finder comment of this file url, null when it has none.
+     * <p>
+     * The comment lives in the {@value #FINDER_COMMENT_XATTR} extended attribute, as a
+     * property list holding a single string, which is what the Finder reads and writes.
+     *
+     * @throws IllegalStateException the extended attribute could not be read
+     */
+    public String getComment() {
+        byte[] value = getExtendedAttribute(FINDER_COMMENT_XATTR);
+        if (value == null) {
+            return null;
+        }
+        NSObject plist = NSPropertyListSerialization.propertyListWithData(NSData.dataWithBytes(value));
+        return Rococoa.cast(plist, NSString.class).toString();
+    }
+
+    /**
+     * Replaces the Finder comment of this file url.
+     *
+     * @param comment null removes the comment
+     * @throws IllegalStateException the extended attribute could not be written
+     */
+    public void setComment(String comment) {
+        if (comment == null) {
+            removeExtendedAttribute(FINDER_COMMENT_XATTR);
+            return;
+        }
+        NSData data = NSPropertyListSerialization.dataWithPropertyList(NSString.stringWithString(comment),
+                NSPropertyListSerialization.NSPropertyListBinaryFormat_v1_0);
+        setExtendedAttribute(FINDER_COMMENT_XATTR, data.getBytes());
+    }
+
+    /**
+     * The names of the extended attributes of this file url.
+     *
+     * @throws IllegalStateException the names could not be read
+     */
+    public List<String> listExtendedAttributes() {
+        String path = pathOfFileURL();
+        long size = XattrLibrary.INSTANCE.listxattr(path, null, 0, 0);
+        if (size < 0) {
+            throw new IllegalStateException(xattrFailure("listxattr", path, null));
+        }
+        byte[] buffer = new byte[(int) size];
+        size = XattrLibrary.INSTANCE.listxattr(path, buffer, buffer.length, 0);
+        if (size < 0) {
+            throw new IllegalStateException(xattrFailure("listxattr", path, null));
+        }
+        List<String> results = new ArrayList<>();
+        int start = 0;
+        // the buffer holds NUL terminated names, one after another
+        for (int i = 0; i < size; i++) {
+            if (buffer[i] == 0) {
+                results.add(new String(buffer, start, i - start, StandardCharsets.UTF_8));
+                start = i + 1;
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Reads an extended attribute of this file url.
+     *
+     * @param name e.g. {@value #FINDER_COMMENT_XATTR}
+     * @return null when this file has no such attribute
+     * @throws IllegalStateException the attribute could not be read
+     */
+    public byte[] getExtendedAttribute(String name) {
+        String path = pathOfFileURL();
+        long size = XattrLibrary.INSTANCE.getxattr(path, name, null, 0, 0, 0);
+        if (size < 0) {
+            if (Native.getLastError() == ENOATTR) {
+                return null;
+            }
+            throw new IllegalStateException(xattrFailure("getxattr", path, name));
+        }
+        byte[] value = new byte[(int) size];
+        size = XattrLibrary.INSTANCE.getxattr(path, name, value, value.length, 0, 0);
+        if (size < 0) {
+            if (Native.getLastError() == ENOATTR) {
+                return null;
+            }
+            throw new IllegalStateException(xattrFailure("getxattr", path, name));
+        }
+        return value;
+    }
+
+    /**
+     * Writes an extended attribute of this file url, replacing any current value.
+     *
+     * @param name e.g. {@value #FINDER_COMMENT_XATTR}
+     * @throws IllegalStateException the attribute could not be written
+     */
+    public void setExtendedAttribute(String name, byte[] value) {
+        String path = pathOfFileURL();
+        if (XattrLibrary.INSTANCE.setxattr(path, name, value, value.length, 0, 0) != 0) {
+            throw new IllegalStateException(xattrFailure("setxattr", path, name));
+        }
+    }
+
+    /**
+     * Removes an extended attribute of this file url, doing nothing when it is not there.
+     *
+     * @param name e.g. {@value #FINDER_COMMENT_XATTR}
+     * @throws IllegalStateException the attribute could not be removed
+     */
+    public void removeExtendedAttribute(String name) {
+        String path = pathOfFileURL();
+        if (XattrLibrary.INSTANCE.removexattr(path, name, 0) != 0 && Native.getLastError() != ENOATTR) {
+            throw new IllegalStateException(xattrFailure("removexattr", path, name));
+        }
+    }
+
+    /** {@code ENOATTR}, the attribute is not there. */
+    private static final int ENOATTR = 93;
+
+    private String pathOfFileURL() {
+        if (!isFileURL()) {
+            throw new IllegalStateException("not a file url: " + absoluteString());
+        }
+        return path();
+    }
+
+    private static String xattrFailure(String function, String path, String name) {
+        String message = function + " failed for " + path + (name == null ? "" : " [" + name + "]");
+        return message + ": " + new LastErrorException(Native.getLastError()).getMessage();
+    }
 }

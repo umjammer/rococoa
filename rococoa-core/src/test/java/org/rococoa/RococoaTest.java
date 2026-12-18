@@ -24,6 +24,7 @@ import org.rococoa.cocoa.foundation.NSArray;
 import org.rococoa.cocoa.foundation.NSDate;
 import org.rococoa.cocoa.foundation.NSNumber;
 import org.rococoa.cocoa.foundation.NSObject;
+import org.rococoa.cocoa.foundation.NSProcessInfo;
 import org.rococoa.cocoa.foundation.NSString;
 import org.rococoa.test.RococoaTestCase;
 
@@ -133,6 +134,30 @@ public class RococoaTest extends RococoaTestCase {
         NSString string = NSString.stringWithString("Hello World");
         Class<? extends NSString> stringClass = string.getClass();
         assertEquals(NSString.class.getPackage().getName(), stringClass.getPackage().getName()); // TODO bb
-        assertEquals("NSString$$ByRococoa", stringClass.getSimpleName());
+        // a hidden class, its name has a suffix like "/0x0000..."
+        assertTrue(stringClass.getSimpleName().startsWith("NSString$$ByRococoa"), stringClass.getSimpleName());
+        assertTrue(stringClass.isHidden());
+    }
+
+    /** a private class proxy type, its implicit constructor is private also */
+    private static abstract class PrivateNSProcessInfoClass implements ObjCClass {
+        public abstract NSProcessInfo processInfo();
+    }
+
+    /** a package-private class proxy type */
+    static abstract class PackagePrivateNSProcessInfoClass implements ObjCClass {
+        public abstract NSProcessInfo processInfo();
+    }
+
+    @Test public void testPrivateClassProxy() {
+        PrivateNSProcessInfoClass c = Rococoa.createClass("NSProcessInfo", PrivateNSProcessInfoClass.class);
+        assertEquals(ProcessHandle.current().pid(), c.processInfo().processIdentifier());
+        // org.rococoa.cocoa.foundation.NSProcessInfo._class_ is private
+        assertEquals(ProcessHandle.current().pid(), NSProcessInfo.processInfo().processIdentifier());
+    }
+
+    @Test public void testPackagePrivateClassProxy() {
+        PackagePrivateNSProcessInfoClass c = Rococoa.createClass("NSProcessInfo", PackagePrivateNSProcessInfoClass.class);
+        assertEquals(ProcessHandle.current().pid(), c.processInfo().processIdentifier());
     }
 }
