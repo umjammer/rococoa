@@ -11,18 +11,14 @@
 allows the creation and use of Objective-C objects in Java, and the 
 implementation of Objective-C interfaces in Java.
 
-### ⚠️ Caution
-
- * this project will **quit** supporting **intel** chips
- * supported macos will be **after Ventura** also
-
 ### Limitation
 
-* ~~obj-c class's method call with float argument doesn't work~~ works → new limitation: arguments should be less equal 8
+* ~~obj-c class's method call with float argument doesn't work~~ works
   * ~~[the reason](https://github.com/java-native-access/jna/issues/463#issuecomment-1286015013)~~ → actually https://github.com/java-native-access/jna/issues/1476#issuecomment-1292804072
   * https://www.mikeash.com/pyblog/objc_msgsends-new-prototype.html
 * ~~obj-c block~~ **now obj-c block works!**
-* methods have **varargs don't** work (it may work that has args less equal 8)
+* methods that are variadic in obj-c (e.g. `stringWithFormat:`) work, declare them with java varargs
+  * ⚠️ don't declare a method with java varargs if it is not variadic in obj-c, the calling convention is different
 
 ## Install
 
@@ -91,10 +87,10 @@ implementation of Objective-C interfaces in Java.
     * ~~include it in jar-plugin (on jitpack)~~
     * ~~OR set it as asset on github actions~~ 🎯
     * ~~retrieve the asset by ant task?~~ 
-* dynamic method creation
-  * invokedinamic?
-  * ByteBuddy's method interception???
-  * no need ... not using float arguments methods can be called by varargs
+* ~~dynamic method creation~~
+  * ~~invokedinamic?~~
+  * ~~ByteBuddy's method interception???~~
+  * no need ... jna can call with any number of arguments (<= 256) without `invoking-method` option
 * ~~CGController~~
   * ~~https://stackoverflow.com/a/65999820~~
   * ~~works on 14.3.1~~ →  [vavi-awt-joystick](https://github.com/umjammer/vavi-awt-joystick)

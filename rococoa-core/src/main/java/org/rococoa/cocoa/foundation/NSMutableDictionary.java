@@ -36,7 +36,6 @@ public abstract class NSMutableDictionary extends NSDictionary {
 
         NSMutableDictionary dictionaryWithDictionary(NSDictionary dict);
         NSMutableDictionary dictionaryWithObjects_forKeys(NSArray objects, NSArray keys);
-        @Deprecated(since = "aarch64")
         NSMutableDictionary dictionaryWithObjectsAndKeys(NSObject...objects);
     }
 

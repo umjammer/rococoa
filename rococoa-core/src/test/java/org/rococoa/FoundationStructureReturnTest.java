@@ -24,7 +24,6 @@ import com.sun.jna.Native;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.rococoa.test.RococoaTestCase;
 import vavi.util.Debug;
 import vavi.util.StringUtil;
@@ -75,7 +74,6 @@ public class FoundationStructureReturnTest extends RococoaTestCase {
         assertEquals(Math.E, result.aDouble, 0);        
     }
 
-    @DisabledIfSystemProperty(named = "os.arch", matches = "aarch64")
     @Test public void testAsPassStructAsArgument() {
         ID testID = Foundation.sendReturnsID(Foundation.getClass("TestShunt"), "new");
         Foundation.sendReturnsID(testID, "autorelease");

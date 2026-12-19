@@ -87,7 +87,6 @@ public abstract class NSDictionary extends NSObject implements Map<NSObject, NSO
          * Original signature : <code>id dictionaryWithObjectsAndKeys(id, null)</code><br>
          * <i>from NSDictionaryCreation native declaration : :43</i>
          */
-        @Deprecated(since = "aarch64")
         NSDictionary dictionaryWithObjectsAndKeys(NSObject... varargs);
 
         /**
@@ -237,7 +236,6 @@ public abstract class NSDictionary extends NSObject implements Map<NSObject, NSO
      * Original signature : <code>id initWithObjectsAndKeys(id, null)</code><br>
      * <i>from NSDictionaryCreation native declaration : :48</i>
      */
-    @Deprecated(since = "aarch64")
     public abstract NSDictionary initWithObjectsAndKeys(NSObject firstObject, NSObject... varargs);
 
     /**

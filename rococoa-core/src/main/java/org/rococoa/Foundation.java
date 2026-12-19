@@ -231,28 +231,15 @@ public abstract class Foundation {
      * Note that you are responsible for memory management if returnType is ID.
      *
      * @param returnType Expected return type mapping
-     * @param method     Used to determine if variadic function call is required
-     * @param args       Arguments including ID and selector
+     * @param method     Java method mapped to the selector, nullable. Declare it with varargs only if the
+     *                   Objective-C method is variadic, since that has a different calling convention
+     * @param args       Arguments excluding ID and selector, variadic ones are flattened
      */
     @SuppressWarnings("unchecked")
     public static <T> T send(ID receiver, Selector selector, Class<T> returnType, Method method, Object... args) {
 logger.log(Level.TRACE, String.format("sending (%s) %s.%s(%s), %s", returnType.getSimpleName(), receiver, selector.getName(), new VarArgsUnpacker(args), method != null && method.isVarArgs()));
-        if (method != null && method.isVarArgs()) {
-            return (T) messageSendLibrary.syntheticSendVarArgsMessage(returnType, receiver, selector, args);
-        } else {
-            return switch (args != null ? args.length : 0) {
-                case 0 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector);
-                case 1 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0]);
-                case 2 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1]);
-                case 3 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1], args[2]);
-                case 4 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1], args[2], args[3]);
-                case 5 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1], args[2], args[3], args[4]);
-                case 6 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1], args[2], args[3], args[4], args[5]);
-                case 7 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1], args[2], args[3], args[4], args[5], args[6]);
-                case 8 -> (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
-                default -> throw new IllegalArgumentException("args: " + args.length);
-            };
-        }
+        boolean variadic = method != null && method.isVarArgs();
+        return (T) messageSendLibrary.syntheticSendMessage(returnType, receiver, selector, variadic, args);
     }
 
     /**

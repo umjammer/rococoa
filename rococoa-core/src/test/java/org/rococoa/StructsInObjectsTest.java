@@ -21,7 +21,6 @@ package org.rococoa;
 
 import com.sun.jna.Library;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.rococoa.cocoa.foundation.NSSize;
 import org.rococoa.cocoa.foundation.NSValue;
 import org.rococoa.test.RococoaTestCase;
@@ -32,7 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Checks that we can embed a struct by value in an object.
  * 
  */
-@DisabledIfSystemProperty(named = "os.arch", matches = "aarch64")
 public class StructsInObjectsTest extends RococoaTestCase {
     
     public interface MyLibrary extends Library {

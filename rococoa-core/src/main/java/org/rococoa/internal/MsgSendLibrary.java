@@ -20,7 +20,6 @@
 package org.rococoa.internal;
 
 import com.sun.jna.Library;
-import com.sun.jna.Structure;
 import org.rococoa.ID;
 import org.rococoa.Selector;
 
@@ -28,33 +27,32 @@ import org.rococoa.Selector;
 /**
  * JNA Library for special message send calls, called and marshalled specially.
  * <p>
- * TODO objc_msgSend_*() varargs has abi problems
+ * objc_msgSend must be called with the calling convention of the Objective-C method that is
+ * finally reached. Variadic and non-variadic conventions differ: on Apple arm64 variadic
+ * arguments are always on the stack, and everywhere variadic floats are promoted to double.
+ * So only methods that are variadic in Objective-C may be called as variadic.
+ *
  * @see "https://github.com/java-native-access/jna/issues/1476#issuecomment-1292804072"
  */
 public interface MsgSendLibrary extends Library {
-    // This doesn't exist in the library, but is synthesised by msgSendHandler
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2, Object arg3);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object arg7);
-    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object arg7, Object arg8);
-    Object syntheticSendVarArgsMessage(Class<?> returnType, ID receiver, Selector selector, Object... args);
 
-    // We don't call these directly, but through syntheticSendMessage
-    Structure objc_msgSend_fpret(ID receiver, Selector selector, Object... args);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object... args);
-    Structure objc_msgSend_stret(ID receiver, Selector selector, Object... args);
-    Object objc_msgSend(ID receiver, Selector selector);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2, Object arg3);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object arg7);
-    Object objc_msgSend(ID receiver, Selector selector, Object arg, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object arg7, Object arg8);
+    /**
+     * This doesn't exist in the library, but is synthesised by {@link MsgSendHandler}.
+     *
+     * @param variadic true only if the Objective-C method itself is variadic
+     * @param args     deliberately not declared as {@code Object...}, because JNA would promote floats
+     *                 and append a null
+     */
+    Object syntheticSendMessage(Class<?> returnType, ID receiver, Selector selector, boolean variadic, Object[] args);
+
+    // We don't call these directly. They only tell JNA how many arguments are named (= not variadic)
+    // when calling a variadic Objective-C method.
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object arg3, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object arg3, Object arg4, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object arg7, Object... varargs);
+    Object objc_msgSend(ID receiver, Selector selector, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5, Object arg6, Object arg7, Object arg8, Object... varargs);
 }

@@ -245,9 +245,9 @@ logger.log(Level.TRACE, String.format("invokeCocoa [%s %s].%s(%s)", javaClassNam
     private Object sendOnThisOrMainThread(Method method, ID id, String selectorName, Class<?> returnType, Object... args) {
         if (callAcrossToMainThreadFor(method)) {
             return Foundation.callOnMainThread(
-                    (Callable<Object>) () -> Foundation.send(id, selectorName, returnType, args));
+                    (Callable<Object>) () -> Foundation.send(id, selectorName, returnType, method, args));
         } else {
-            return Foundation.send(id, selectorName, returnType, args);
+            return Foundation.send(id, selectorName, returnType, method, args);
         }
     }
 
@@ -259,7 +259,8 @@ logger.log(Level.TRACE, String.format("invokeCocoa [%s %s].%s(%s)", javaClassNam
         if (args == null) {
             return;
         }
-        for (int i = 0; i < args.length; i++) {
+        // an empty varargs array is flattened to nothing
+        for (int i = 0; i < Math.min(args.length, marshalledArgs.length); i++) {
             Object original = args[i];
             Object marshalled = marshalledArgs[i];
             if (marshalled instanceof IDByReference) {
