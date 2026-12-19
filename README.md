@@ -11,11 +11,6 @@
 allows the creation and use of Objective-C objects in Java, and the 
 implementation of Objective-C interfaces in Java.
 
-### ⚠️ Caution
-
- * this project will **quit** supporting **intel** chips
- * supported macos will be **after Ventura** also
-
 ### Limitation
 
 * ~~obj-c class's method call with float argument doesn't work~~ works
@@ -92,9 +87,9 @@ implementation of Objective-C interfaces in Java.
     * ~~include it in jar-plugin (on jitpack)~~
     * ~~OR set it as asset on github actions~~ 🎯
     * ~~retrieve the asset by ant task?~~ 
-* dynamic method creation
-  * invokedinamic?
-  * ByteBuddy's method interception???
+* ~~dynamic method creation~~
+  * ~~invokedinamic?~~
+  * ~~ByteBuddy's method interception???~~
   * no need ... jna can call with any number of arguments (<= 256) without `invoking-method` option
 * ~~CGController~~
   * ~~https://stackoverflow.com/a/65999820~~
