@@ -32,9 +32,12 @@ public interface RococoaLibrary extends Library {
 
     /** 
      * Callback from Obj-C to get method signature string for Java method matching selectorName 
+     *
+     * Returns a C string which must stay valid after the callback has returned. Not a {@code String}: JNA frees
+     * its native copy as soon as another thread returns an equal string, while Obj-C is still reading it.
      */
     interface MethodSignatureCallback extends Callback {
-        String callback(String selectorName);
+        Pointer callback(String selectorName);
     }
 
     /**

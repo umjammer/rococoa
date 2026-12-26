@@ -25,6 +25,7 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.concurrent.Callable;
 
@@ -63,7 +64,7 @@ public abstract class Foundation {
     private static final MsgSendLibrary messageSendLibrary;
     private static final RococoaLibrary rococoaLibrary;
 
-    private static final Map<String, Selector> selectorCache = new HashMap<>();
+    private static final Map<String, Selector> selectorCache = new ConcurrentHashMap<>();
 
     static {
         logger.log(Level.TRACE, "Initializing Foundation");

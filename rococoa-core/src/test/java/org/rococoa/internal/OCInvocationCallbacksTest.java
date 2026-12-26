@@ -106,4 +106,13 @@ public class OCInvocationCallbacksTest {
         assertEquals("^{TestStruct=id}@:", callbacks.methodSignatureForSelector("returnsStructTakesVoid"));
         assertEquals("{ByValue=id}@:", callbacks.methodSignatureForSelector("returnsStructByValueTakesVoid"));
     }
+
+    /** Obj-C reads the signature after the callback returned, maybe while other threads get an equal one */
+    @Test
+    public void signatureStaysValid() {
+        com.sun.jna.Pointer first = new OCInvocationCallbacks(new Object()).methodSignatureCallback.callback("hashCode");
+        com.sun.jna.Pointer second = new OCInvocationCallbacks("another").methodSignatureCallback.callback("hashCode");
+        assertEquals("i@:", first.getString(0));
+        assertEquals(first, second, "one permanent string");
+    }
 }

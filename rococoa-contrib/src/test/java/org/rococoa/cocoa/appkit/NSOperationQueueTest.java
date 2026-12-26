@@ -19,10 +19,13 @@
 
 package org.rococoa.cocoa.appkit;
 
+import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
-import io.github.artsok.RepeatedIfExceptionsTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rococoa.Foundation;
@@ -86,20 +89,12 @@ class NSOperationQueueTest extends RococoaTestCase {
             }
             assertEquals(0, incomplete.size(), "Failed for items: " + incomplete);
         }
-        public int firstFailure() {
-            synchronized(results) {
-                for(int i=0; i < results.length; i++) {
-                    if (!results[i]) return i;
-                }
-                return results.length -1;
-            }
-        }
     }
 
     /**
      * Test of addOperation method, of class NSOperationQueue.
      */
-    @RepeatedIfExceptionsTest(repeats = 3)
+    @Test
     public void testAddOperation() throws InterruptedException {
         RunnableHolder runnables = new RunnableHolder(250);
         runnables.addOperations(fixture);
@@ -110,9 +105,8 @@ class NSOperationQueueTest extends RococoaTestCase {
 
     /**
      * Test of addOperations_waitUntilFinished method, of class NSOperationQueue.
-     * TODO sometimes fail
      */
-    @RepeatedIfExceptionsTest(repeats = 3)
+    @Test
     public void testAddOperations_waitUntilFinished() {
         RunnableHolder runnables = new RunnableHolder(250);
         runnables.addOperationsAndWait(fixture, true);
@@ -131,16 +125,34 @@ class NSOperationQueueTest extends RococoaTestCase {
      * Test of cancelAllOperations method, of class NSOperationQueue.
      */
     @Test
-    public void testCancelAllOperations() {
-        int numItems = 250;
-        RunnableHolder runnables = new RunnableHolder(numItems);
-        runnables.addOperations(fixture);
+    public void testCancelAllOperations() throws InterruptedException {
+        // one at a time, and the first one runs until the others are cancelled
+        fixture.setMaxConcurrentOperationCount(new NSInteger(1));
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch cancelled = new CountDownLatch(1);
+        AtomicInteger runs = new AtomicInteger();
+        ObjCObject target = Rococoa.proxy((Runnable) () -> {
+            runs.incrementAndGet();
+            started.countDown();
+            try {
+                cancelled.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        NSInvocationOperation[] ops = new NSInvocationOperation[250];
+        for (int i = 0; i < ops.length; i++) {
+            ops[i] = NSInvocationOperation.alloc().initWithTarget_selector_object(target.id(), Foundation.selector("run"), null);
+            fixture.addOperation(ops[i]);
+        }
+        assertTrue(started.await(10, TimeUnit.SECONDS), "the first operation runs");
         fixture.cancelAllOperations();
+        cancelled.countDown();
         fixture.waitUntilAllOperationsAreFinished();
         assertEquals(0, fixture.operationCount().intValue());
-        int firstFailure = runnables.firstFailure();
-        assertTrue(0 < firstFailure && firstFailure < numItems, "Not all should pass: " + firstFailure);
-        assertTrue(runnables.ops[firstFailure].isCancelled()||runnables.ops[firstFailure].isReady());
+        assertEquals(1, runs.get(), "the others are cancelled");
+        assertTrue(ops[ops.length - 1].isCancelled());
+        Reference.reachabilityFence(target);
     }
 
     /**

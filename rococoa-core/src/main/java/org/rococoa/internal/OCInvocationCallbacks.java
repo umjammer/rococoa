@@ -23,8 +23,12 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.sun.jna.Memory;
+import com.sun.jna.Pointer;
 import org.rococoa.ID;
 import org.rococoa.Rococoa;
 import org.rococoa.RococoaException;
@@ -53,6 +57,9 @@ public class OCInvocationCallbacks {
 
     private static final Logger logger = getLogger("org.rococoa.callback");
 
+    /** C strings of method signatures. There are few different ones, they are never freed */
+    private static final Map<String, Memory> signatures = new ConcurrentHashMap<>();
+
     private final Object javaObject;
 
     /**
@@ -63,7 +70,7 @@ public class OCInvocationCallbacks {
     public final RococoaLibrary.MethodSignatureCallback methodSignatureCallback =
             selectorName -> {
                 logger.log(Level.TRACE, String.format("callback wanting methodSignature for selector %s", selectorName));
-                return methodSignatureForSelector(selectorName);
+                return cString(methodSignatureForSelector(selectorName));
             };
 
     /**
@@ -82,6 +89,17 @@ public class OCInvocationCallbacks {
 
     public OCInvocationCallbacks(Object javaObject) {
         this.javaObject = javaObject;
+    }
+
+    /** @return the same memory for the same signature, null for null */
+    private static Pointer cString(String signature) {
+        return signature == null ? null : signatures.computeIfAbsent(signature, s -> {
+            byte[] bytes = s.getBytes(StandardCharsets.US_ASCII);
+            Memory memory = new Memory(bytes.length + 1);
+            memory.write(0, bytes, 0, bytes.length);
+            memory.setByte(bytes.length, (byte) 0);
+            return memory;
+        });
     }
 
     protected String methodSignatureForSelector(String selectorName) {

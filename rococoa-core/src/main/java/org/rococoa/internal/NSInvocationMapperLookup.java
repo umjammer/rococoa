@@ -19,8 +19,8 @@
 
 package org.rococoa.internal;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
@@ -49,7 +49,7 @@ public final class NSInvocationMapperLookup {
     private static final String NSUINTEGER_ENCODING = NATIVE_LONG_SIZE == 4 ? "I" : "Q";
     private static final String CGFLOAT_ENCODING = NATIVE_LONG_SIZE == 4 ? "f" : "d";
 
-    private static final Map<Class<?>, NSInvocationMapper> classToMapperLookup = new HashMap<>();
+    private static final Map<Class<?>, NSInvocationMapper> classToMapperLookup = new ConcurrentHashMap<>();
 
     private NSInvocationMapperLookup() {
         //
@@ -281,7 +281,7 @@ public final class NSInvocationMapperLookup {
     private static void addToLookup(NSInvocationMapper mapper) {
         Class<?> type = mapper.type;
         classToMapperLookup.put(type, mapper);
-        if (type.isPrimitive()) {
+        if (type.isPrimitive() && type != void.class) {
             classToMapperLookup.put(boxTypeFor(type), mapper);
         }
     }
