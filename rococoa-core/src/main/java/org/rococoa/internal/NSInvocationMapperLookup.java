@@ -259,7 +259,12 @@ public final class NSInvocationMapperLookup {
         }
         @Override public Memory bufferForResult(Object methodCallResult) {
             Memory buffer = new Memory(NATIVE_POINTER_SIZE);
-            buffer.setNativeLong(0, ((ObjCObject) methodCallResult).id());
+            ID id = ((ObjCObject) methodCallResult).id();
+            // the wrapper may be collected before the caller retains the object
+            Foundation.cfRetain(id);
+            Foundation.sendReturnsID(id, "autorelease");
+            java.lang.ref.Reference.reachabilityFence(methodCallResult);
+            buffer.setNativeLong(0, id);
             return buffer;
         }};
 

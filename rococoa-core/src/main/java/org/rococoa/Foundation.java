@@ -25,6 +25,7 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.concurrent.Callable;
 
 import com.sun.jna.Library;
@@ -80,6 +81,9 @@ public abstract class Foundation {
         rococoaLibrary = Native.load("rococoa", RococoaLibrary.class);
         logger.log(Level.TRACE, "exit initializing Foundation");
     }
+
+    /** alloc, new, copy and mutableCopy, not followed by a lower case letter */
+    private static final Pattern OWNING_SELECTOR = Pattern.compile("_*(alloc|new|copy|mutableCopy)(?![a-z])");
 
     private Foundation() {
         //
@@ -196,6 +200,25 @@ public abstract class Foundation {
     }
 
     /**
+     * Is the object an instance of the class or of its subclass. No message is sent, so unlike
+     * {@code isKindOfClass:} this is safe for proxies too, which would forward it.
+     *
+     * @param className false when there is no such class (e.g. its framework is not loaded)
+     */
+    public static boolean isInstance(ID object, String className) {
+        ID clazz = foundationLibrary.objc_getClass(className);
+        if (clazz.isNull()) {
+            return false;
+        }
+        for (ID c = foundationLibrary.object_getClass(object); !c.isNull(); c = foundationLibrary.class_getSuperclass(c)) {
+            if (c.longValue() == clazz.longValue()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * @param selectorName colon ended function name e.g. {@code "selector:"}
      */
     public static Selector selector(String selectorName) {
@@ -307,9 +330,10 @@ logger.log(Level.TRACE, String.format("sending (%s) %s.%s(%s), %s", returnType.g
 
         // Note that this does not appear to be an infallible rule - see
         // https://rococoa.dev.java.net/servlets/ReadMsg?list=dev&msgNo=71
-        return selectorName.startsWith("alloc") ||
-                selectorName.startsWith("new") ||
-                selectorName.toLowerCase().contains("copy");
+
+        // The name must begin with the word (as clang's method families), otherwise e.g.
+        // "newlineCharacterSet" or "isCopy" would be released without being owned.
+        return OWNING_SELECTOR.matcher(selectorName).lookingAt();
     }
 
     /** */

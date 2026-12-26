@@ -21,9 +21,9 @@ package org.rococoa.internal;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.rococoa.Foundation;
 import org.rococoa.ID;
@@ -51,7 +51,7 @@ public abstract class MainThreadUtils {
     }
 
     // References to callbacks that must live longer than the method invocation because they are called asynchronously
-    private static final Set<RococoaLibrary.VoidCallback> asynchronousCallbacks = new HashSet<>();
+    private static final Set<RococoaLibrary.VoidCallback> asynchronousCallbacks = ConcurrentHashMap.newKeySet();
 
     /**
      * Return the result of calling callable on the main Rococoa thread.

@@ -21,13 +21,14 @@ package org.rococoa.internal;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -35,9 +36,11 @@ import com.sun.jna.Pointer;
 import net.bytebuddy.implementation.bind.annotation.AllArguments;
 import net.bytebuddy.implementation.bind.annotation.Origin;
 import net.bytebuddy.implementation.bind.annotation.RuntimeType;
+import net.bytebuddy.implementation.bind.annotation.This;
 import org.rococoa.Foundation;
 import org.rococoa.ID;
 import org.rococoa.IDByReference;
+import org.rococoa.ObjCClass;
 import org.rococoa.ObjCObject;
 import org.rococoa.ObjCObjectByReference;
 import org.rococoa.ReleaseInFinalize;
@@ -58,8 +61,6 @@ import static java.lang.System.getLogger;
 @SuppressWarnings("nls")
 public class ObjCObjectInvocationHandler implements InvocationHandler {
 
-    private static final int FINALIZE_AUTORELEASE_BATCH_SIZE = 1000;
-
     private static final Logger logger = getLogger("org.rococoa.proxy");
 
     static final Method OBJECT_TOSTRING;
@@ -79,24 +80,85 @@ public class ObjCObjectInvocationHandler implements InvocationHandler {
         }
     }
 
+    /** releases the Objective-C objects whose Java wrappers are gone */
+    private static final Cleaner cleaner = Cleaner.create();
+
     private ID ocInstance;
     private final String javaClassName;
     private final boolean invokeAllMethodsOnMainThread;
+    /** what we have to release, null when we don't own the object */
+    private final Ownership ownership;
 
-    private static final List<Runnable> finalizers = new ArrayList<>();
+    /**
+     * The reference count a wrapper holds, given back once.
+     * <p>
+     * This must refer neither to the wrapper nor to the handler nor to a {@link Rococoa.ProxyID} (it knows the Java
+     * delegate, which often has a field of its wrapper), otherwise the wrapper would never be collected.
+     */
+    private static final class Ownership implements Runnable {
 
-    static {
-        // TODO this cause Concurrent Modification Exception, but using old for cause crash. WTF???
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            try { finalizers.forEach(Runnable::run); } catch (ConcurrentModificationException ignore) {}
-        }));
+        private final String javaClassName;
+        private final long id;
+        private final boolean onMainThread;
+        /** false when the object was released or consumed by its initializer */
+        private boolean owned = true;
+
+        Ownership(String javaClassName, ID id, boolean onMainThread) {
+            this.javaClassName = javaClassName;
+            this.id = id.longValue();
+            this.onMainThread = onMainThread;
+        }
+
+        synchronized void disown() {
+            owned = false;
+        }
+
+        /** on the cleaner thread */
+        @Override
+        public synchronized void run() {
+            if (!owned) {
+                return;
+            }
+            owned = false;
+            try {
+                if ((onMainThread || isUserInterface()) && !Foundation.isMainThread()) {
+                    // not waiting, the main thread may be busy (or have no run loop at all)
+                    Foundation.runOnMainThread(this::release, false);
+                } else {
+                    release();
+                }
+            } catch (Throwable t) {
+                logger.log(Level.WARNING, "releasing " + javaClassName + ": " + t.getMessage(), t);
+            }
+        }
+
+        /** AppKit's views, windows... must be deallocated on the main thread, whatever the Java class says */
+        private boolean isUserInterface() {
+            return Foundation.isInstance(ID.fromLong(id), "NSResponder");
+        }
+
+        private void release() {
+            // what dealloc autoreleases has no other pool on the cleaner thread
+            ID pool = Foundation.sendReturnsID(Foundation.getClass("NSAutoreleasePool"), "new");
+            try {
+                ID ocInstance = ID.fromLong(id);
+                if (logger.isLoggable(Level.TRACE)) {
+                    logger.log(Level.TRACE, String.format("releasing [%s %s], retain count = %s",
+                            javaClassName, ocInstance, Foundation.cfGetRetainCount(ocInstance).intValue()));
+                }
+                Foundation.cfRelease(ocInstance);
+            } finally {
+                Foundation.sendReturnsVoid(pool, "drain");
+            }
+        }
     }
 
     public ObjCObjectInvocationHandler(ID ocInstance, Class<? extends ObjCObject> javaClass, boolean retain) {
         this.ocInstance = ocInstance;
         javaClassName = javaClass.getSimpleName();
         invokeAllMethodsOnMainThread = shouldInvokeMethodsOnMainThread(javaClass);
-        boolean releaseOnFinalize = shouldReleaseInFinalize(javaClass);
+        // classes are not reference counted
+        boolean releaseOnFinalize = shouldReleaseInFinalize(javaClass) && !ObjCClass.class.isAssignableFrom(javaClass);
 
 logger.log(Level.TRACE, String.format("Creating NSObjectInvocationHandler for id %s, javaclass %s. retain = %s, retainCount = %s",
  ocInstance, javaClass, retain, Foundation.cfGetRetainCount(ocInstance).intValue()));
@@ -115,15 +177,18 @@ logger.log(Level.TRACE, String.format("Creating NSObjectInvocationHandler for id
             }
         }
 
-        finalizers.add(() -> {
-            if (callAcrossToMainThread()) {
-                Foundation.runOnMainThread(this::release);
-            } else {
-                AutoreleaseBatcher autoreleaseBatcher = AutoreleaseBatcher.forThread(FINALIZE_AUTORELEASE_BATCH_SIZE);
-                release();
-                autoreleaseBatcher.operate();
-            }
-        });
+        ownership = releaseOnFinalize ? new Ownership(javaClassName, ocInstance, invokeAllMethodsOnMainThread) : null;
+    }
+
+    /**
+     * Releases the Objective-C object when the wrapper is garbage collected.
+     *
+     * @param wrapper the Java object that forwards to this handler
+     */
+    public void releaseWith(Object wrapper) {
+        if (ownership != null) {
+            cleaner.register(wrapper, ownership);
+        }
     }
 
     private static boolean shouldReleaseInFinalize(Class<? extends ObjCObject> javaClass) {
@@ -136,26 +201,20 @@ logger.log(Level.TRACE, String.format("Creating NSObjectInvocationHandler for id
         return annotation.value();
     }
 
-    // must be run on appropriate thread
-    private void release() {
-        if (ocInstance.isNull()) {
-            return;
-        }
-logger.log(Level.TRACE, String.format("finalizing [%s %s], releasing with retain count = %s",
- javaClassName, ocInstance, Foundation.cfGetRetainCount(ocInstance).intValue()));
-        Foundation.cfRelease(ocInstance);
-    }
-
     /**
      * Callback from java.lang.reflect proxy
      */
     @Override
     public Object invoke(Object proxy, Method method, Object[] args)  throws Exception {
 logger.log(Level.TRACE, String.format("JavaProxy:invoking [%s %s].%s(%s)", javaClassName, ocInstance, method.getName(), new VarArgsUnpacker(args)));
-        if (isSpecialMethod(method)) {
-            return invokeSpecialMethod(method, args);
+        try {
+            if (isSpecialMethod(method)) {
+                return invokeSpecialMethod(method, args);
+            }
+            return invokeCocoa(method, args);
+        } finally {
+            Reference.reachabilityFence(proxy); // not released during the call
         }
-        return invokeCocoa(method, args);
     }
 
     /**
@@ -164,14 +223,18 @@ logger.log(Level.TRACE, String.format("JavaProxy:invoking [%s %s].%s(%s)", javaC
      * this method used at {@code Rococoa#createProxy}.
      */
     @RuntimeType
-    public Object intercept(@Origin Method method, @AllArguments Object[] args) throws Throwable {
+    public Object intercept(@This Object proxy, @Origin Method method, @AllArguments Object[] args) throws Throwable {
 logger.log(Level.TRACE, String.format("ByteBuddyProxy:invoking [%s %s].%s(%s)", javaClassName, ocInstance, method.getName(), new VarArgsUnpacker(args)));
-        if (isSpecialMethod(method)) {
-            return invokeSpecialMethod(method, args);
+        try {
+            if (isSpecialMethod(method)) {
+                return invokeSpecialMethod(method, args);
+            }
+            // only abstract methods reach here, a concrete Java method is not intercepted
+            // (see Rococoa#createProxy), so the Java override runs as it is.
+            return invokeCocoa(method, args);
+        } finally {
+            Reference.reachabilityFence(proxy); // not released during the call
         }
-        // only abstract methods reach here, a concrete Java method is not intercepted
-        // (see Rococoa#createProxy), so the Java override runs as it is.
-        return invokeCocoa(method, args);
     }
 
     private static boolean isSpecialMethod(Method method) {
@@ -236,10 +299,25 @@ logger.log(Level.TRACE, String.format("invokeCocoa [%s %s].%s(%s)", javaClassNam
         // Normally init methods return self, but on error they may return nil.
         // In this case the ObjC object for which this is the handler is considered
         // freed and should not be released when we are finalized.
-        if (result != null) {
+        if (result == null || result instanceof ID id && id.isNull()) {
+            if (ownership != null) {
+                ownership.disown();
+            }
+            ocInstance = ID.fromLong(0);
             return;
         }
-        ocInstance = ID.fromLong(0);        
+        // An init method may also return another object. Then it has released the receiver,
+        // and we own the returned one: its wrapper retained it once more, so give one back.
+        ID initialized = result instanceof ObjCObject o ? o.id() : result instanceof ID id ? id : null;
+        if (initialized == null || initialized.longValue() == ocInstance.longValue()) {
+            return;
+        }
+        if (ownership != null) {
+            ownership.disown();
+        }
+        if (result instanceof ObjCObject) {
+            Foundation.cfRelease(initialized);
+        }
     }
 
     private Object sendOnThisOrMainThread(Method method, ID id, String selectorName, Class<?> returnType, Object... args) {

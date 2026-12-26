@@ -136,7 +136,9 @@ logger.log(Level.TRACE, String.format("creating [%s (%s)].%s(%s)", ocClassName, 
         // created object, or one created with new (alloc init), it will not
         // have been autorelease'd. 
         ObjCObjectInvocationHandler invocationHandler = new ObjCObjectInvocationHandler(id, javaClass, retain);
-        return createProxy(javaClass, invocationHandler);
+        T wrapper = createProxy(javaClass, invocationHandler);
+        invocationHandler.releaseWith(wrapper);
+        return wrapper;
     }
 
     /**
