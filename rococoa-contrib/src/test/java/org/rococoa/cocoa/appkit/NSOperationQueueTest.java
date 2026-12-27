@@ -110,8 +110,10 @@ class NSOperationQueueTest extends RococoaTestCase {
     public void testAddOperations_waitUntilFinished() {
         RunnableHolder runnables = new RunnableHolder(250);
         runnables.addOperationsAndWait(fixture, true);
-        assertEquals(0, fixture.operationCount().intValue());
         runnables.checkResults();
+        // the operations are finished, but the queue may remove the last ones a little later
+        fixture.waitUntilAllOperationsAreFinished();
+        assertEquals(0, fixture.operationCount().intValue());
 
         // without waiting
         runnables = new RunnableHolder(250);
@@ -194,10 +196,14 @@ class NSOperationQueueTest extends RococoaTestCase {
     public void testOperationCount() {
         int numItems = 250;
         RunnableHolder runnables = new RunnableHolder(numItems);
+        // suspended, so that none finishes before it is counted
+        fixture.setSuspended(true);
         runnables.addOperations(fixture);
-        assertTrue(fixture.operationCount().intValue() > 0);
+        assertEquals(numItems, fixture.operationCount().intValue());
+        fixture.setSuspended(false);
         fixture.waitUntilAllOperationsAreFinished();
         assertEquals(0, fixture.operationCount().intValue());
+        runnables.checkResults();
     }
 
     /**
@@ -207,9 +213,13 @@ class NSOperationQueueTest extends RococoaTestCase {
     public void testOperations() {
         int numItems = 250;
         RunnableHolder runnables = new RunnableHolder(numItems);
+        // suspended, so that none finishes before it is counted
+        fixture.setSuspended(true);
         runnables.addOperations(fixture);
-        assertTrue(fixture.operations().count() > 0, "Should have some operations");
+        assertEquals(numItems, fixture.operations().count(), "Should have all operations");
+        fixture.setSuspended(false);
         fixture.waitUntilAllOperationsAreFinished();
         assertEquals(0, fixture.operations().count(), "Should have completed all operations");
+        runnables.checkResults();
     }
 }
