@@ -6,7 +6,7 @@
 
   <groupId>org.rococoa</groupId>
   <artifactId>rococoa-parent</artifactId>
-  <version>0.8.18</version>
+  <version>0.8.19</version>
   <packaging>pom</packaging>
 
   <modules>
@@ -205,7 +205,7 @@
       <dependency>
         <groupId>com.github.umjammer</groupId>
         <artifactId>vavi-commons</artifactId>
-        <version>1.1.25</version>
+        <version>1.1.26</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

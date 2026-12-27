@@ -45,6 +45,8 @@ public interface FoundationLibrary extends Library {
     CFIndex CFGetRetainCount(ID cfTypeRef);
 
     ID objc_getClass(String className);
+    ID object_getClass(ID object);
+    ID class_getSuperclass(ID clazz);
     ID class_createInstance(ID pClass, int extraBytes);
     Selector sel_registerName(String selectorName);
 

@@ -21,6 +21,7 @@ package org.rococoa.internal;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.lang.ref.Reference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -141,7 +142,15 @@ logger.log(Level.TRACE, "invoke: " + returnType.getSimpleName() + " " + selector
         nativeArgs[0] = args[1];
         nativeArgs[1] = selector;
         System.arraycopy(methodArgs, 0, nativeArgs, 2, methodArgs.length);
-        return functionFor(returnType).invoke(returnType, nativeArgs, options);
+        try {
+            return functionFor(returnType).invoke(returnType, nativeArgs, options);
+        } finally {
+            // the native side gets ids only, the wrappers must not be released during the call
+            Reference.reachabilityFence(args);
+            for (Object arg : methodArgs) {
+                Reference.reachabilityFence(arg);
+            }
+        }
     }
 
     /** A selector has one colon per named argument, variadic arguments don't appear in it. */

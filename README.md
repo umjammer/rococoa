@@ -39,6 +39,7 @@ implementation of Objective-C interfaces in Java.
 * [MTLibrary](https://github.com/umjammer/vavi-apps-padsynth/tree/main/src/main/java/vavix/rococoa/multitouch)
 * [KeyChain Java crypto Keystore SPI](https://github.com/umjammer/vavi-crypto-sandbox/tree/1.0.2/src/main/java/vavix/rococoa/keychain)
 * [Vision Detecting Human Body Poses in Images](rococoa-contrib/src/test/java/org/rococoa/cocoa/vision/VisionTest.java)
+* [AudioUnit Manager GUI](https://github.com/umjammer/vavi-sound-sandbox/tree/master/src/samples/java/audiounit) 🎖️
 
 ## References
 
